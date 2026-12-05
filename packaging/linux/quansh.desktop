@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Quansh
+Comment=Strategisches Brettspiel fuer 2-4 Spieler
+Comment[en]=Strategic board game for 2-4 players
+Exec=Quansh
+Icon=quansh
+Categories=Game;BoardGame;StrategyGame;
+StartupWMClass=quansh
+Terminal=false
