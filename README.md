@@ -1,116 +1,56 @@
-# Quansh – C++/SDL3-Fassung
+# Quansh
 
-Eine gemeinsame Codebasis für Linux und Windows. Sie ersetzt die beiden pygame-Fassungen
-(`../linux/quansh_game.py`, `../windows/quansh_game.py`), die unverändert liegen bleiben;
-eine Sicherung beider liegt unter `Quansh/backup/python-original-2026-11-13/`.
+Tactical board game for 1–4 players. Move your rings across the board, jump over your opponents' stones and turn them into your own colour. The first to build three unbroken lines of five of their stones wins – tactical sacrifices, blocking ahead and clever ring placement decide the game.
 
-## Bauen
+Play alone or with friends against computer opponents · German and English · Linux and Windows
 
-```bash
-./build.sh linux      # schneller nativer Build zum Entwickeln -> build/linux/dist/Quansh
-./build.sh appimage   # Linux-AppImage im Docker-Container     -> dist/Quansh-x86_64.AppImage
-./build.sh windows    # Windows-EXE (64 Bit) als ZIP           -> dist/Quansh-windows-x86_64.zip
-./build.sh all        # appimage + windows
-./build.sh test       # Selbsttest, Fuzz und Tutorial-Durchlauf ohne Fenster
-```
+**[Download Quansh 2.0](https://github.com/eiseneuter/quansh/releases/latest)** – AppImage for Linux, zip for Windows 10/11. No installation needed.
 
-- **AppImage:** wird in `ubuntu:20.04` gebaut (glibc 2.31) und läuft dadurch auch auf älteren
-  Distributionen (Ubuntu 20.04+, Debian 11+, Fedora 32+ …). Eingebettet wird die statisch gelinkte
-  AppImage-Runtime – das Zielsystem braucht kein FUSE. Voraussetzung zum Bauen: Docker.
-  `appimagetool` und die Runtime liegen in `packaging/linux/cache/` und werden nur geladen, wenn sie fehlen.
-- **Windows:** Cross-Build mit [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases) unter
-  `toolchains/llvm-mingw` (derzeit ein Verweis auf die Toolchain im ZLIMESTORM-Projekt; alternativ
-  `LLVM_MINGW_ROOT=/pfad ./build.sh windows`). Die EXE ist vollständig statisch gelinkt und braucht
-  keine DLLs, nur den Ordner `assets/` daneben.
-- SDL3, SDL3_image, SDL3_ttf (mit FreeType + HarfBuzz) und SDL3_mixer werden aus `third_party/`
-  statisch mitgebaut; auf dem Zielsystem muss nichts installiert sein.
+| | | |
+|---|---|---|
+| ![Player setup](screenshots/1.jpg) | ![Four-player game](screenshots/2.jpg) | ![Four-player game](screenshots/3.jpg) |
 
-## Bedienung (neu gegenüber der Python-Fassung)
+## The game
 
-- Das Fenster ist frei skalierbar; die Spielfläche wird in jeder Größe scharf neu gezeichnet
-  (keine hochskalierte Bitmap) und der Hintergrund füllt immer das ganze Fenster.
-- Vollbild: Knopf oben links, **F11** oder **Alt+Enter**; **Esc** verlässt das Vollbild.
-  Es ist randloses Vollbild in der Desktop-Auflösung des Bildschirms, auf dem das Fenster liegt.
-- Lautstärke, Sprache und Vollbild werden gemerkt (`settings.ini` im Benutzerordner).
-- Startparameter: `--windowed`, `--fullscreen`, `--debug-ai` (KI-Bewertung einblenden).
+- **Computer opponents** that see through your tactics – fill any seat with a human or the AI.
+- **Interactive tutorial** that explains the rules step by step on the board.
+- **Undo** and optional markers for the possible moves of the selected ring.
+- **Soundtrack:** electronic music by DICTVM.
 
-## Aufbau
+Quansh is based on the game principles of *Yinsh* from the GIPF project.
 
-| Datei | Inhalt |
-|---|---|
-| `src/core.*` | Brett, Regeln, KI, Schnelldurchlauf – kein SDL |
-| `src/game.*` | Spielablauf (Zustandsautomat), Eingabe, Undo, KI-Thread |
-| `src/tutorial.cpp` | Tutorial (17 Schritte) |
-| `src/draw.cpp`, `src/gfx.*` | Darstellung; auflösungsunabhängige Zeichenschicht |
-| `src/audio.*` | Musik-Playlist |
-| `src/main.cpp` | Fenster, Hauptschleife, Testmodi |
-| `tests/` | KI-Vergleichstest gegen das Python-Original, Tutorial-Skript |
+## What's new in 2.0
 
-Die Logik läuft in festen 60-Hz-Schritten (wie die 60 fps des Originals), unabhängig von der
-Bildwiederholrate. Die KI rechnet in einem eigenen Thread auf einer **Kopie** des Spielstands;
-das Original ließ den Thread auf dem echten Brett probeziehen, während dieses gezeichnet und
-angeklickt wurde.
+Quansh 2.0 is a rewrite of the original Python/pygame game in C++17 with SDL3. The rules and the playing style of the computer opponents are unchanged – the AI's evaluation rules were carried over one to one and checked against the Python original on 2,885 positions without a single difference. It just answers without making you wait: about 3.5 ms per position instead of 1.5 s.
 
-## KI: gleiche Regeln, nur schneller
+- Computer opponents move instantly instead of thinking for seconds; the AI calculates on a copy of the game in its own thread.
+- Freely resizable window – the board is redrawn sharply at any size.
+- Borderless fullscreen with F11 or Alt+Enter; Esc leaves it.
+- Volume, language and fullscreen are remembered.
+- One executable plus an `assets` folder – no Python, no DLLs.
 
-Die Bewertungsregeln (Punkte, Malusse, Taktiken Chaos/Front/LOS/Edge/Harass, Offensiv/Defensiv)
-sind 1:1 übertragen. Schneller wird die KI allein durch die Datenstrukturen (feste Arrays,
-vorberechnete Nachbarn, Fünferfenster und Abstände, keine doppelten Formationsberechnungen).
+**Bugs of the original that are fixed**
 
-Nachweis: `tests/ai_diff.py` spielt mit dem unveränderten `quansh_game.py` Partien, fragt vor
-jedem Zug die Original-KI und schreibt Stellung und Antwort heraus; `aitest` rechnet sie in C++ nach.
+- Fast mode ("AI Battle" off) runs in the background instead of freezing the window, no longer gets stuck in the setup phase, and the right player gives up a ring when a line of five is formed.
+- A player who cannot move any ring skips the turn instead of hanging the game; if nobody can move, the game ends.
+- Clicks on options, language or volume no longer count as a click on the board.
+- A new game discards a ring selection left over from the previous one; after the last ring no "ghost game" keeps running.
+- Undo restores the complete state, including the AI's memory.
+- Rings on the top and bottom nodes are no longer cut off at the window edge.
+
+## Build
+
+C++17, CMake and Ninja; SDL3, SDL3_image, SDL3_ttf and SDL3_mixer are included as source in `third_party/` and linked statically.
 
 ```bash
-cmake --build build/linux --target aitest
-gunzip -c tests/ai_reference.txt.gz > /tmp/ref.txt && build/linux/aitest /tmp/ref.txt
-# neue Stellungen erzeugen (dauert, die Python-KI braucht ~1,5 s je Stellung):
-python3 tests/ai_diff.py ../linux /tmp/pos.txt 12 1 && build/linux/aitest /tmp/pos.txt
+./build.sh linux      # native build
+./build.sh appimage   # Linux build in an Ubuntu 20.04 container, packaged as AppImage
+./build.sh windows    # Windows 64-bit via llvm-mingw
+./build.sh test       # self-test, fuzzing and tutorial run without a window
 ```
 
-Stand: 2 885 Stellungen (Setz- und Zugphase, 2–4 Spieler, alle Taktiken) – 0 Abweichungen in Zug,
-Score, Malus und Edge-Zustand. Rechenzeit je Stellung ~1,5 s (Python) gegenüber ~3,5 ms (C++).
+Details, the AI comparison test against the Python original and the code layout are in [ENTWICKLUNG.md](ENTWICKLUNG.md) (German).
 
-**Auffälligkeit, bewusst NICHT geändert:** Mehrere Regeln prüfen „benachbart" mit
-`Abstand < GRID_SCALE * 1.5` (= 90 px). Benachbarte Knoten liegen aber ~104 px auseinander, die
-Bedingung trifft also nur auf denselben Knoten zu. Betroffen: Front-Taktik (Bonus fürs Anlegen an
-Freunde, Phalanx), Anti-Klumpen-Malus (Dreiecke), „Freunde zu nah"-Malus, Zwischenschritt-Bonus neben
-3er-/4er-Reihen und das Heranrücken an 4er-Reihen. Diese Regeln greifen im Original praktisch nie;
-der Port bildet das exakt so nach. Mit `GRID_SCALE * 1.8` würden sie aktiv – das verändert aber die
-Spielweise der KI und sollte bewusst entschieden werden.
+## Credits
 
-## Abweichungen vom Original (Fehlerbehebungen)
-
-- **Schnelldurchlauf („AI Battle" aus):** läuft im Hintergrund statt das Fenster einzufrieren.
-  In der Setzphase gestartet setzte das Original bis zum Abbruch nur Ringe (es schaltete nie in die
-  Zugphase); behoben. Außerdem gab dort bei einer fremden Fünferreihe der Spieler am Zug seinen Ring
-  ab statt des Reihenbesitzers; behoben.
-- **Eingeschlossene Spieler:** Wer keinen Ring mehr bewegen kann, setzt aus (das Original blieb
-  hängen). Kann niemand mehr ziehen, endet die Partie; Reihenfolge nach entfernten Ringen.
-- **Klicks auf Bedienelemente** (Optionen, Sprache, Lautstärke) lösen nicht mehr zusätzlich einen
-  Brettklick aus (z. B. ungewolltes Würfeln).
-- **Neues Spiel:** eine alte Ringauswahl aus der vorigen Partie wird verworfen.
-- **Spielende:** nach dem letzten Ring läuft keine „Geisterpartie" mehr weiter.
-- **Undo** stellt den kompletten Stand als Kopie wieder her (auch das KI-Gedächtnis).
-- **Tutorial:** siehe Kopfkommentar in `src/tutorial.cpp`.
-- Ringe der obersten/untersten Knoten werden nicht mehr vom Fensterrand abgeschnitten
-  (Spielfläche hat oben und unten 20 px Luft).
-
-Unverändert übernommen (Regelwerk des Programms): Nach „Gold" wird nicht erneut gewürfelt, sondern
-der nächste Spieler ist dran; der Steinvorrat ist unbegrenzt.
-
-## Tests ohne Fenster
-
-```bash
-export SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy
-build/linux/dist/Quansh --selftest 10 --seed 1   # komplette KI-Partien, animiert + Schnelldurchlauf
-build/linux/dist/Quansh --fuzz 2000 --seed 1     # zufällige Klicks durch Menü, Spiel und Tutorial
-build/linux/dist/Quansh --script "click 1000 850; until MOVEMENT 5000; shot /tmp/a.png; print; quit"
-```
-
-Skriptbefehle (durch `;` getrennt, Koordinaten logisch 1920×1000): `wait N` (Logikschritte),
-`click x y`, `node q r` (Klick auf Brettknoten), `move x y`, `text abc`, `shot datei.png`,
-`size w h`, `fullscreen`, `lang 0|1`, `mode i AI|Hum|Non`, `opt ai|mark|auto|debug 0|1`,
-`until ZUSTAND maxSchritte`, `print`, `quit`. Im Skriptmodus rechnet die KI synchron, der Ablauf
-ist mit `--seed N` reproduzierbar.
-
-Entwicklungs-Build mit ASan/UBSan: `cmake -S . -B build/asan -G Ninja -DQ_SANITIZE=ON`.
+Made by Eisen. Music: Eisen / DICTVM. Libraries: SDL3, SDL3_image, SDL3_ttf, SDL3_mixer (zlib licence).
